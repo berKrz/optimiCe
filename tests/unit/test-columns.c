@@ -24,6 +24,11 @@ Test(columns, names_are_clean) {
   for (int a = 0; algorithms[a]; a++) expect_clean(algorithms[a]->name, "algorithm name");
   for (int s = 0; stop_reason_table[s].name; s++)
     expect_clean(stop_reason_table[s].name, "stop reason");
+
+  // Batch fields are `# name: value` comment lines, where only a newline would break the file
+  for (int i = 0; batch_fields[i].name; i++)
+    cr_expect(strchr(batch_fields[i].name, '\n') == NULL,
+              "batch field name '%s' contains a newline", batch_fields[i].name);
 }
 
 // --- Every column's values ---

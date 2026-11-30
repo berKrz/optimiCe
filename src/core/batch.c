@@ -163,7 +163,7 @@ void run_batch(const Batch* batch) {
     output_row(&job);
   } else {
     int n_threads = thread_count(total);
-    print_batch_header(batch, n_threads);
+    print_threads(n_threads);
 
     Printer printer = {
         .batch = batch, .results = results, .done = done, .table = job_table_begin(batch)};

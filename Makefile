@@ -126,7 +126,7 @@ $(BUILDDIR)/unittest.h: FORCE
 	$(replace_if_changed)
 
 # Listed explicitly: on a first build there are no .d files yet to say who includes what
-$(BUILDDIR)/io/output.o $(UNITTEST_DIR)/io/output.o: $(BUILDDIR)/version.h
+$(BUILDDIR)/io/info.o $(UNITTEST_DIR)/io/info.o: $(BUILDDIR)/version.h
 $(BUILDDIR)/core/registry.o $(UNITTEST_DIR)/core/registry.o: $(BUILDDIR)/registry.h
 $(UNIT_OBJ): $(BUILDDIR)/unittest.h
 

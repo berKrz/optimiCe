@@ -1,6 +1,8 @@
 #pragma once
 
+#include <stdint.h>
 #include <stdio.h>
+#include <time.h>
 
 #include "core/core.h"
 
@@ -53,16 +55,41 @@ typedef struct {
 
 extern const JobColumn job_columns[];  // ends with {NULL}
 
+// --- Batch fields (info.c) ---
+
+// What every output says about the batch as a whole, gathered once before it runs
+typedef struct {
+  const Batch* batch;
+  const char*  config_path;  // as given on the command line
+  uint32_t     cksum;        // the config file's POSIX cksum...
+  uint64_t     size;         // ...and its length in bytes, the two numbers `cksum FILE` prints
+  struct tm    started;      // local time: the date in every output and in generated file names
+} BatchInfo;
+
+// Reads the config file for its cksum and takes the time; dies when the file can't be read
+BatchInfo batch_info(const Batch* batch, const char* config_path);
+
+// One fact about the batch: the results file writes every field as a `# name: value` line, the
+// terminal as a list. `write` prints the value and returns the number of characters it printed;
+// a value never contains a newline
+typedef struct {
+  const char* name;  // capitalized, the terminal's title
+  int (*write)(FILE* f, const BatchInfo* info);
+} BatchField;
+
+extern const BatchField batch_fields[];  // ends with {NULL}
+
 // --- Results file (output.c) ---
 
 // output_open picks the path from `arg`:
 //   NULL:                                      a generated name in the current directory
 //   a trailing slash or an existing directory: a generated name inside it
 //   anything else:                             that file
-// It creates missing directories, prints the path to stderr and writes the header
+// It creates missing directories, prints the path to stderr and writes the header: the batch
+// fields, then the column names
 // output_row writes one job's row. Every write is checked: a failure dies naming the file
 // Without output_open, the other three do nothing
-void output_open(const Batch* batch, const char* config_path, const char* arg);
+void output_open(const BatchInfo* info, const char* arg);
 void output_row(const JobView* job);
 void output_flush(void);
 void output_close(void);
@@ -80,7 +107,11 @@ void fmt_exact(char* buf, double x);
 // The result block of a single job: every column, one per line under its title
 void print_result(const JobView* job);
 
-void print_batch_header(const Batch* batch, int n_threads);
+// The batch fields, one per line under their titles, then a blank line
+void print_batch_info(const BatchInfo* info);
+
+// The thread count goes to stderr: it depends on the machine, and stdout shouldn't
+void print_threads(int n_threads);
 
 // A batch's job lines, as a table with a row per job and a column per job_columns entry
 // In a terminal, whose size is read once by job_table_begin: when the widest row the batch can

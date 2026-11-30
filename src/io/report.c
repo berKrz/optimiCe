@@ -35,9 +35,29 @@ void fmt_exact(char* buf, double x) {
   }
 }
 
-// A column's title: its name, capitalized
+// A column's or field's title: its name, capitalized
 static void print_title(const char* name) {
   printf("%c%s", toupper((unsigned char) name[0]), name + 1);
+}
+
+// A title padded to `width`, then two spaces: the start of a line of a name/value list
+static void print_list_title(const char* name, int width) {
+  print_title(name);
+  printf("%*s  ", width - (int) strlen(name), "");
+}
+
+void print_batch_info(const BatchInfo* info) {
+  int width = 0;
+  for (int i = 0; batch_fields[i].name; i++) {
+    int len = (int) strlen(batch_fields[i].name);
+    if (len > width) width = len;
+  }
+  for (int i = 0; batch_fields[i].name; i++) {
+    print_list_title(batch_fields[i].name, width);
+    batch_fields[i].write(stdout, info);
+    printf("\n");
+  }
+  printf("\n");
 }
 
 void print_result(const JobView* job) {
@@ -56,8 +76,7 @@ void print_result(const JobView* job) {
     if (len > width) width = len;
   }
   for (int c = 0; job_columns[c].name; c++) {
-    print_title(job_columns[c].name);
-    printf("%*s  ", width - (int) strlen(job_columns[c].name), "");
+    print_list_title(job_columns[c].name, width);
     job_columns[c].write(stdout, job);
     printf("\n");
   }
@@ -74,14 +93,9 @@ void print_vec(const double* v) {
 
 // --- Batch output ---
 
-void print_batch_header(const Batch* batch, int n_threads) {
-  printf("Batch: %d run%s x %d replicate%s = %d jobs    Base seed: 0x%08x\n", batch->n_runs,
-         batch->n_runs == 1 ? "" : "s", batch->replicates, batch->replicates == 1 ? "" : "s",
-         batch_jobs(batch), batch->seed);
-  // The thread count depends on the machine, so it stays out of stdout
+void print_threads(int n_threads) {
   fflush(stdout);
   fprintf(stderr, "Threads: %d\n", n_threads);
-  printf("\n");
 }
 
 // Screen lines `len` characters take on a terminal `cols` wide; an empty line still takes one
