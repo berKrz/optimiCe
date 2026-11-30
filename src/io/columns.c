@@ -1,7 +1,10 @@
 #include <inttypes.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "io/io.h"
+
+// --- Values ---
 
 static int write_run(FILE* f, const JobView* job) { return fprintf(f, "%s", job->label); }
 
@@ -38,14 +41,89 @@ static int write_position(FILE* f, const JobView* job) {
   return n;
 }
 
+// --- Widths ---
+
+// Digits of a non-negative count
+static int digits(uint64_t n) {
+  int d = 1;
+  while (n >= 10) n /= 10, d++;
+  return d;
+}
+
+static int width_run(const Batch* batch) {
+  int w = 0;
+  for (int k = 0; k < batch->n_runs; k++) {
+    int len = (int) strlen(batch->runs[k].label);
+    if (len > w) w = len;
+  }
+  return w;
+}
+
+static int width_replicate(const Batch* batch) { return digits((uint64_t) batch->replicates - 1); }
+
+static int width_seed(const Batch* batch) {
+  (void) batch;
+  return 10;
+}
+
+static int width_fitness(const Batch* batch) {
+  (void) batch;
+  return FMT_EXACT_WIDTH;
+}
+
+// A run never goes past its iteration cap; without one, nothing bounds the count but its type
+static int width_iterations(const Batch* batch) {
+  int w = 0;
+  for (int k = 0; k < batch->n_runs; k++) {
+    int cap = batch->runs[k].cfg.iterations;
+    int len = cap > 0 ? digits((uint64_t) cap) : digits(INT32_MAX);
+    if (len > w) w = len;
+  }
+  return w;
+}
+
+// Only the exact cutoff keeps the count within the evaluation cap: the iteration cutoff finishes
+// the iteration that went over, by as much as it takes
+static int width_evaluations(const Batch* batch) {
+  int w = 0;
+  for (int k = 0; k < batch->n_runs; k++) {
+    const Config* cfg = &batch->runs[k].cfg;
+    int           len = cfg->evaluations > 0 && cfg->evaluation_cutoff == CUTOFF_EXACT ?
+                            digits((uint64_t) cfg->evaluations) :
+                            digits(UINT64_MAX);
+    if (len > w) w = len;
+  }
+  return w;
+}
+
+static int width_stop(const Batch* batch) {
+  (void) batch;
+  int w = 0;
+  for (int s = 0; stop_reason_table[s].name; s++) {
+    int len = (int) strlen(stop_reason_table[s].name);
+    if (len > w) w = len;
+  }
+  return w;
+}
+
+// Every coordinate at its widest, a space between each
+static int width_position(const Batch* batch) {
+  int w = 0;
+  for (int k = 0; k < batch->n_runs; k++) {
+    int len = batch->runs[k].cfg.n_dims * (FMT_EXACT_WIDTH + 1) - 1;
+    if (len > w) w = len;
+  }
+  return w;
+}
+
 const JobColumn job_columns[] = {
-    {"run",         write_run        },
-    {"replicate",   write_replicate  },
-    {"seed",        write_seed       },
-    {"fitness",     write_fitness    },
-    {"iterations",  write_iterations },
-    {"evaluations", write_evaluations},
-    {"stop",        write_stop       },
-    {"position",    write_position   },
-    {NULL,          NULL             },
+    {"run",         write_run,         width_run        },
+    {"replicate",   write_replicate,   width_replicate  },
+    {"seed",        write_seed,        width_seed       },
+    {"fitness",     write_fitness,     width_fitness    },
+    {"iterations",  write_iterations,  width_iterations },
+    {"evaluations", write_evaluations, width_evaluations},
+    {"stop",        write_stop,        width_stop       },
+    {"position",    write_position,    width_position   },
+    {NULL,          NULL,              NULL             },
 };

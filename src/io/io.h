@@ -38,13 +38,17 @@ typedef struct {
 
 // --- Result columns (columns.c) ---
 
-// One value of a finished job: the results file writes every column, in table order
+// One value of a finished job: the results file and the terminal table write every column, in
+// table order
 // `write` prints the value and returns the number of characters it printed. A value never contains
 // ',', '"' or a newline, so the results file needs no quoting: tests/unit/test-columns.c enforces
 // it for every column and every name the values come from
+// `width` is the most characters the column's values can take in `batch`, so every row of the
+// terminal table aligns
 typedef struct {
-  const char* name;  // the results file's header
+  const char* name;  // the results file's header; capitalized, the terminal table's title
   int (*write)(FILE* f, const JobView* job);
+  int (*width)(const Batch* batch);
 } JobColumn;
 
 extern const JobColumn job_columns[];  // ends with {NULL}
@@ -68,19 +72,28 @@ void output_close(void);
 // Writes the shortest %g form of x, from 6 to 17 significant digits, that reads back as exactly x
 // For final results, so a printed value identifies the double. Starting at 6 matches plain %g
 // whenever that was already exact
-#define FMT_EXACT_LEN 32
+// At most FMT_EXACT_WIDTH characters, e.g. -1.2345678901234567e-308
+#define FMT_EXACT_LEN   32
+#define FMT_EXACT_WIDTH 24
 void fmt_exact(char* buf, double x);
 
 // The result block of a single job; mentions an early stop when there was one
 void print_result(const RunResult* r);
 
-// Column widths of a batch's job lines, so every line of the batch aligns
-typedef struct {
-  int label_w;
-  int rep_w;
-  int iter_w;  // digits of the largest iteration budget in the batch
-} JobLineWidths;
+void print_batch_header(const Batch* batch, int n_threads);
 
-void          print_batch_header(const Batch* batch, int n_threads);
-JobLineWidths job_line_widths(const Batch* batch);
-void          print_job_line(const JobLineWidths* w, const JobView* job);
+// A batch's job lines, as a table with a row per job and a column per job_columns entry
+// In a terminal, whose size is read once by job_table_begin: when the widest row the batch can
+// produce doesn't fit, every row is followed by a blank line; when the header has scrolled off the
+// screen by job_table_end, it's printed again as a footer. Elsewhere, the header alone
+typedef struct {
+  int* widths;  // per column: the widest of its title and its values; the last is never padded
+  int  cols;    // terminal size, both 0 when stdout isn't a terminal
+  int  rows;
+  int  spaced;  // a blank line after the header and every row
+  long lines;   // screen lines taken since the header, the header's own included
+} JobTable;
+
+JobTable job_table_begin(const Batch* batch);  // prints the header
+void     print_job_line(JobTable* t, const JobView* job);
+void     job_table_end(JobTable* t);  // prints the footer when it's needed

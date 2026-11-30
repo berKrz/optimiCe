@@ -47,7 +47,7 @@ typedef struct {
   const RunResult* results;
   char*            done;    // done[j] = 1 once job j has finished
   int              cursor;  // next job to print
-  JobLineWidths    widths;
+  JobTable         table;
 } Printer;
 
 // Job j's finished result, as the terminal and the results file see it
@@ -71,7 +71,7 @@ static void job_finished(Printer* p, int j) {
   while (p->cursor < total && p->done[p->cursor]) {
     // The job's terminal line, then its row in the --output file, if any: both in job order
     JobView job = job_view(batch, p->cursor, &p->results[p->cursor]);
-    print_job_line(&p->widths, &job);
+    print_job_line(&p->table, &job);
     output_row(&job);
     p->cursor++;
   }
@@ -166,9 +166,10 @@ void run_batch(const Batch* batch) {
     print_batch_header(batch, n_threads);
 
     Printer printer = {
-        .batch = batch, .results = results, .done = done, .widths = job_line_widths(batch)};
+        .batch = batch, .results = results, .done = done, .table = job_table_begin(batch)};
     Pool pool = {.batch = batch, .results = results, .printer = &printer};
     run_pool(&pool, n_threads);
+    job_table_end(&printer.table);
   }
 
   free(done);

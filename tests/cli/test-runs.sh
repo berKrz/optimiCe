@@ -56,8 +56,8 @@ algorithm = "sma"
 algorithm = "pso"
 TOML
 run -f case.toml
-printf '%s\n' "sma-1 r0" "sma-1 r1" "pso-1 r0" "pso-1 r1" > "$tmp/expected"
-awk '$2 ~ /^r[0-9]+$/ { print $1, $2 }' "$out" > "$tmp/got"
+printf '%s\n' "sma-1 0" "sma-1 1" "pso-1 0" "pso-1 1" > "$tmp/expected"
+awk '$3 ~ /^0x/ { print $1, $2 }' "$out" > "$tmp/got"
 if [ "$status" -ne 0 ]; then
   { echo "exit status $status, expected 0"; cat "$err"; } | fail
 elif ! diff "$tmp/expected" "$tmp/got" > "$tmp/diff"; then
@@ -105,9 +105,9 @@ progress_case 6
 
 # --- Stop reasons ---
 
-# Every job line ends with why its run stopped, and the CSV agrees; an evaluation-budget run makes
-# at least its budget's evaluations
-begin "job lines end with their stop reason"
+# Every job line says why its run stopped, and the CSV agrees; an evaluation-budget run makes at
+# least its budget's evaluations
+begin "job lines give their stop reason"
 config <<'TOML'
 [common]
 replicates = 2
@@ -122,7 +122,7 @@ iterations = 0
 TOML
 run -f case.toml -o out.csv
 printf '%s\n' iterations iterations evaluations evaluations > "$tmp/expected"
-awk '$2 ~ /^r[0-9]+$/ { print $NF }' "$out" > "$tmp/got"
+awk '$3 ~ /^0x/ { print $7 }' "$out" > "$tmp/got"
 short=$(grep '^pso-1,' out.csv | awk -F, '$6 < 100 || $7 != "evaluations"')
 if [ "$status" -ne 0 ]; then
   { echo "exit status $status, expected 0"; cat "$err"; } | fail

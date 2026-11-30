@@ -1,7 +1,10 @@
+#include <ctype.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
 
 #include "io/io.h"
 
@@ -94,32 +97,76 @@ void print_batch_header(const Batch* batch, int n_threads) {
   printf("\n");
 }
 
-static int digits(int n) {
-  int d = 1;
-  while (n >= 10) n /= 10, d++;
-  return d;
+// Screen lines `len` characters take on a terminal `cols` wide; an empty line still takes one
+static long screen_lines(int len, int cols) { return len <= cols ? 1 : (len + cols - 1) / cols; }
+
+// Pads a value of `len` characters to `width`, then separates it from the next column
+static int pad(int len, int width, int last) {
+  if (last) return 0;
+  int n = width > len ? width - len : 0;
+  printf("%*s  ", n, "");
+  return n + 2;
 }
 
-JobLineWidths job_line_widths(const Batch* batch) {
-  JobLineWidths w = {.rep_w = digits(batch->replicates - 1)};
-  for (int k = 0; k < batch->n_runs; k++) {
-    int len = (int) strlen(batch->runs[k].label);
-    if (len > w.label_w) w.label_w = len;
-    len = digits(batch->runs[k].cfg.iterations);
-    if (len > w.iter_w) w.iter_w = len;
+// Every column's title, capitalized and padded like the values below it
+static int print_header(const JobTable* t) {
+  int len = 0;
+  for (int c = 0; job_columns[c].name; c++) {
+    const char* name = job_columns[c].name;
+    printf("%c%s", toupper((unsigned char) name[0]), name + 1);
+    len += (int) strlen(name) + pad((int) strlen(name), t->widths[c], !job_columns[c + 1].name);
   }
-  return w;
+  printf("\n");
+  return len;
 }
 
-void print_job_line(const JobLineWidths* w, const JobView* job) {
-  const RunResult* res = job->res;
-  char             fit[FMT_EXACT_LEN], best[FMT_EXACT_LEN + 8], evals[32];
-  fmt_exact(fit, res->fitness);
-  snprintf(best, sizeof(best), "best = %s", fit);
-  snprintf(evals, sizeof(evals), "evals %" PRIu64, res->evaluations);
+// Counts what was just printed, a line `len` long and the blank line after it, if any
+static void count_lines(JobTable* t, int len) {
+  if (t->spaced) printf("\n");
+  if (!t->cols) return;
+  t->lines += screen_lines(len, t->cols) + t->spaced;
+}
 
-  // best is padded to its longest form, "best = " and 24 characters: -1.2345678901234567e-308
-  printf("%-*s  r%-*d  seed 0x%08x  %-31s  iters %-*d  ", w->label_w, job->label, w->rep_w,
-         job->replicate, job->seed, best, w->iter_w, res->stop.iterations);
-  printf("%-16s  %s\n", evals, enum_name(stop_reason_table, res->stop.reason));
+JobTable job_table_begin(const Batch* batch) {
+  int      n = 0;
+  JobTable t = {0};
+  while (job_columns[n].name) n++;
+  t.widths = xmalloc((size_t) n * sizeof(int));
+
+  // The widest row: every column at its widest, two spaces between each
+  int row = 2 * (n - 1);
+  for (int c = 0; c < n; c++) {
+    int title    = (int) strlen(job_columns[c].name);
+    int values   = job_columns[c].width(batch);
+    t.widths[c]  = values > title ? values : title;
+    row         += t.widths[c];
+  }
+
+  struct winsize ws;
+  if (isatty(STDOUT_FILENO) && ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0 &&
+      ws.ws_row > 0) {
+    t.cols   = ws.ws_col;
+    t.rows   = ws.ws_row;
+    t.spaced = row > t.cols;
+  }
+  count_lines(&t, print_header(&t));
+  return t;
+}
+
+void print_job_line(JobTable* t, const JobView* job) {
+  int len = 0;
+  for (int c = 0; job_columns[c].name; c++) {
+    int n  = job_columns[c].write(stdout, job);
+    len   += n + pad(n, t->widths[c], !job_columns[c + 1].name);
+  }
+  printf("\n");
+  count_lines(t, len);
+}
+
+// The header is still on screen when everything since it fits above the line the shell prompt
+// takes once optimiCe exits
+void job_table_end(JobTable* t) {
+  if (t->cols && t->lines > t->rows - 1) print_header(t);
+  free(t->widths);
+  t->widths = NULL;
 }
