@@ -51,6 +51,8 @@ typedef struct {
   const char* name;  // the results file's header; capitalized, the terminal table's title
   int (*write)(FILE* f, const JobView* job);
   int (*width)(const Batch* batch);
+  const EnumEntry* values;  // the names its values come from, NULL for free values: for the docs
+  const char*      desc;    // for the docs
 } JobColumn;
 
 extern const JobColumn job_columns[];  // ends with {NULL}
@@ -75,6 +77,7 @@ BatchInfo batch_info(const Batch* batch, const char* config_path);
 typedef struct {
   const char* name;  // capitalized, the terminal's title
   int (*write)(FILE* f, const BatchInfo* info);
+  const char* desc;  // for the docs
 } BatchField;
 
 extern const BatchField batch_fields[];  // ends with {NULL}

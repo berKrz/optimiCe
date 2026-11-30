@@ -81,14 +81,21 @@ static int write_seed(FILE* f, const BatchInfo* info) {
   return fprintf(f, "0x%08x", info->batch->seed);
 }
 
+// A field named `name`, written by write_<name>
+#define BATCH_FIELD(name, desc) \
+  { #name, write_##name, desc }
+
 const BatchField batch_fields[] = {
-    {"version",    write_version   },
-    {"config",     write_config    },
-    {"cksum",      write_cksum     },
-    {"date",       write_date      },
-    {"runs",       write_runs      },
-    {"replicates", write_replicates},
-    {"jobs",       write_jobs      },
-    {"seed",       write_seed      },
-    {NULL,         NULL            },
+    BATCH_FIELD(version,
+                "The commit the binary was built from, with `-dirty` for uncommitted changes"),
+    BATCH_FIELD(config, "The config file, as given on the command line"),
+    BATCH_FIELD(cksum,
+                "The config file's `cksum`: running `cksum` on it prints the same two "
+                "numbers while it's unchanged"),
+    BATCH_FIELD(date, "When the batch started, in local time with its UTC offset"),
+    BATCH_FIELD(runs, "Number of `[[run]]` tables"),
+    BATCH_FIELD(replicates, "Times each run is repeated"),
+    BATCH_FIELD(jobs, "Runs times replicates: the number of rows that follow"),
+    BATCH_FIELD(seed, "The base seed; replicate r of every run uses seed + r"),
+    {NULL},
 };

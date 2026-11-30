@@ -84,21 +84,21 @@ w          = 0.7
 ./optimice -f quickstart.toml
 ```
 
-prints the best fitness at every iteration, then the result:
+prints the batch's details, the best fitness at every iteration, then the result:
 
 ```
 ==================================================
 === Final Result =================================
 
-Best solution:
-   pos: [  -0.000  -0.000 ]
-   fitness = 7.872174776306589e-11
-
-Stopped: iteration budget of 100 reached
-
-Iterations: 100
-Evaluations: 3030
-Algorithm: pso    Seed: 0x0000002a
+Run          pso-1
+Replicate    0
+Seed         0x0000002a
+Fitness      7.872174776306589e-11
+Iterations   100
+Evaluations  3030
+Skipped      0
+Stop         iterations
+Position     -5.091997658318126e-06 -7.265900330361587e-06
 ==================================================
 ```
 

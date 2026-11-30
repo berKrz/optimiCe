@@ -130,15 +130,21 @@ static int width_position(const Batch* batch) {
   return w;
 }
 
+// A column named `name`, written by write_<name> and sized by width_<name>
+#define JOB_COLUMN(name, values, desc) \
+  { #name, write_##name, width_##name, values, desc }
+
 const JobColumn job_columns[] = {
-    {"run",         write_run,         width_run        },
-    {"replicate",   write_replicate,   width_replicate  },
-    {"seed",        write_seed,        width_seed       },
-    {"fitness",     write_fitness,     width_fitness    },
-    {"iterations",  write_iterations,  width_iterations },
-    {"evaluations", write_evaluations, width_evaluations},
-    {"skipped",     write_skipped,     width_skipped    },
-    {"stop",        write_stop,        width_stop       },
-    {"position",    write_position,    width_position   },
-    {NULL,          NULL,              NULL             },
+    JOB_COLUMN(run, NULL,
+               "The run's label: its algorithm and its place among that algorithm's runs"),
+    JOB_COLUMN(replicate, NULL, "Replicate number, from 0"),
+    JOB_COLUMN(seed, NULL, "The job's seed, in hex; setting `seed` to it reproduces the job"),
+    JOB_COLUMN(fitness, NULL, "Best fitness found"),
+    JOB_COLUMN(iterations, NULL, "Iterations completed"),
+    JOB_COLUMN(evaluations, NULL,
+               "Fitness evaluations used, not counting any the exact cutoff skipped"),
+    JOB_COLUMN(skipped, NULL, "Evaluations the exact cutoff skipped in the last iteration"),
+    JOB_COLUMN(stop, stop_reason_table, "Why the run stopped"),
+    JOB_COLUMN(position, NULL, "The best position, its coordinates separated by spaces"),
+    {NULL},
 };

@@ -5,6 +5,7 @@
 
 #include "config/config.h"
 #include "core/core.h"
+#include "io/io.h"
 
 // Where the docs that generated links point to live, relative to the repository root
 #define FITNESS_DOC    "docs/fitness.md"
@@ -209,6 +210,33 @@ static void write_fitness_block(FILE* out, const char* doc) {
   }
 }
 
+// One row per results column, in table order
+static void write_columns_block(FILE* out) {
+  fputs("| Column | Values | Description |\n", out);
+  fputs("|--------|--------|-------------|\n", out);
+  for (const JobColumn* col = job_columns; col->name; col++) {
+    fprintf(out, "| `%s` | ", col->name);
+    const char* sep = "";
+    if (col->values)
+      for (const EnumEntry* v = col->values; v->name; v++, sep = ", ")
+        fprintf(out, "%s`%s`", sep, v->name);
+    fputs(" | ", out);
+    write_cell(out, col->desc);
+    fputs(" |\n", out);
+  }
+}
+
+// One row per batch field, in table order
+static void write_batch_fields_block(FILE* out) {
+  fputs("| Field | Description |\n", out);
+  fputs("|-------|-------------|\n", out);
+  for (const BatchField* f = batch_fields; f->name; f++) {
+    fprintf(out, "| `%s` | ", f->name);
+    write_cell(out, f->desc);
+    fputs(" |\n", out);
+  }
+}
+
 // `spec` is what follows "gen:" in the opening marker: a block name, then its arguments
 static void write_block(FILE* out, const char* doc, const char* spec) {
   char name[32];
@@ -220,11 +248,14 @@ static void write_block(FILE* out, const char* doc, const char* spec) {
     write_fields_block(out, args);
     return;
   }
-  if (strcmp(name, "algorithms") != 0 && strcmp(name, "fitness") != 0)
-    die("unknown block '%s' (expected fields, algorithms or fitness)", name);
+  if (strcmp(name, "algorithms") != 0 && strcmp(name, "fitness") != 0 &&
+      strcmp(name, "columns") != 0 && strcmp(name, "batch-fields") != 0)
+    die("unknown block '%s' (expected fields, algorithms, fitness, columns or batch-fields)", name);
   if (*args) die("'%s' takes no arguments", name);
   if (strcmp(name, "algorithms") == 0) write_algorithms_block(out, doc);
-  else write_fitness_block(out, doc);
+  else if (strcmp(name, "fitness") == 0) write_fitness_block(out, doc);
+  else if (strcmp(name, "columns") == 0) write_columns_block(out);
+  else write_batch_fields_block(out);
 }
 
 // --- Coverage ---

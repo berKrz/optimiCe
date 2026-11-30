@@ -42,7 +42,7 @@ Every pull request runs three checks: the build, with warnings as errors; `make 
 - **Names** are descriptive, not the symbols of the paper an algorithm comes from: `approach_prob`, not `p`. The docs map the paper's symbols to the code's names where it helps.
 - **Configuration** is read from the global `g_cfg` rather than passed around, which keeps signatures short. It is const, so an algorithm can read it but not change it. An algorithm's own parameters live in a config struct private to its file.
 - **Validation happens once, up front.** Everything that can be checked is checked while loading; code that runs after validation doesn't re-check what validation guarantees.
-- **Nothing is listed by hand that a table already knows.** Help, `--list`, `--dump-config` and the docs' tables are all generated from the field tables, the fitness catalog and the algorithm registry.
+- **Nothing is listed by hand that a table already knows.** Help, `--list`, `--dump-config`, the results in the terminal and in the CSV, and the docs' tables are all generated from the field tables, the fitness catalog, the algorithm registry and the output tables.
 
 ## Tests
 
@@ -149,4 +149,4 @@ What every algorithm is checked for already runs without them: `tests/unit/test-
 
 ## Generated docs
 
-Parts of the docs are generated from the source: field tables, the fitness catalog and the algorithm list. They sit between `<!-- gen:... -->` and `<!-- /gen -->` markers, and `make docs` rewrites them. Edit the source tables, not the generated text; anything outside the markers is yours to write. [Architecture](docs/architecture.md#docs) explains how it works.
+Parts of the docs are generated from the source: field tables, the fitness catalog, the algorithm list and the output's columns and fields. They sit between `<!-- gen:... -->` and `<!-- /gen -->` markers, and `make docs` rewrites them. Edit the source tables, not the generated text; anything outside the markers is yours to write. [Architecture](docs/architecture.md#docs) explains how it works.
