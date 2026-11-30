@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdio.h>
+
 #include "core/core.h"
 
 // --- Command line (args.c) ---
@@ -33,6 +35,19 @@ typedef struct {
   int              n_dims;     // length of res->pos
   const RunResult* res;
 } JobView;
+
+// --- Result columns (columns.c) ---
+
+// One value of a finished job: the results file writes every column, in table order
+// `write` prints the value and returns the number of characters it printed. A value never contains
+// ',', '"' or a newline, so the results file needs no quoting: tests/unit/test-columns.c enforces
+// it for every column and every name the values come from
+typedef struct {
+  const char* name;  // the results file's header
+  int (*write)(FILE* f, const JobView* job);
+} JobColumn;
+
+extern const JobColumn job_columns[];  // ends with {NULL}
 
 // --- Results file (output.c) ---
 

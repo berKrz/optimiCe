@@ -1,5 +1,4 @@
 #include <errno.h>
-#include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -144,29 +143,20 @@ void output_open(const Batch* batch, const char* config_path, const char* arg) {
   fprintf(out, "# config: %s (cksum %u %llu)\n", config_path, crc, (unsigned long long) len);
   fprintf(out, "# date: %s\n", date);
   fprintf(out, "# jobs: %d\n", batch_jobs(batch));
-  fprintf(out, "run,replicate,seed,fitness,iterations,evaluations,stop,position\n");
+
+  for (int c = 0; job_columns[c].name; c++) fprintf(out, "%s%s", c ? "," : "", job_columns[c].name);
+  fputc('\n', out);
   output_flush();
 }
 
-// One row per job
-// No field contains a comma or a quote (labels are <algorithm>-<n>, the rest numbers and fixed
-// words), so nothing needs quoting. The position's coordinates are separated by spaces, which
-// keeps it one column whatever n_dims is
+// One row per job, a value per column; no value needs quoting (see JobColumn)
 // Flushed per row, so a batch that dies or is killed leaves every finished row on disk
 void output_row(const JobView* job) {
   if (!out) return;
-  const RunResult* res = job->res;
-  char             num[FMT_EXACT_LEN];
-
-  fmt_exact(num, res->fitness);
-  fprintf(out, "%s,%d,0x%08x,%s,%d,%" PRIu64 ",%s,", job->label, job->replicate, job->seed, num,
-          res->stop.iterations, res->evaluations, enum_name(stop_reason_table, res->stop.reason));
-
-  for (int d = 0; d < job->n_dims; d++) {
-    fmt_exact(num, res->pos[d]);
-    fprintf(out, "%s%s", d ? " " : "", num);
+  for (int c = 0; job_columns[c].name; c++) {
+    if (c) fputc(',', out);
+    job_columns[c].write(out, job);
   }
-
   fputc('\n', out);
   output_flush();
 }
