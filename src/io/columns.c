@@ -26,6 +26,10 @@ static int write_evaluations(FILE* f, const JobView* job) {
   return fprintf(f, "%" PRIu64, job->res->evaluations);
 }
 
+static int write_skipped(FILE* f, const JobView* job) {
+  return fprintf(f, "%" PRIu64, job->res->skipped);
+}
+
 static int write_stop(FILE* f, const JobView* job) {
   return fprintf(f, "%s", enum_name(stop_reason_table, job->res->stop.reason));
 }
@@ -96,6 +100,16 @@ static int width_evaluations(const Batch* batch) {
   return w;
 }
 
+// Only the exact cutoff skips evaluations, and only with an evaluation cap; how many it skips in
+// the iteration that ran out depends on the algorithm, so nothing bounds the count but its type
+static int width_skipped(const Batch* batch) {
+  for (int k = 0; k < batch->n_runs; k++) {
+    const Config* cfg = &batch->runs[k].cfg;
+    if (cfg->evaluations > 0 && cfg->evaluation_cutoff == CUTOFF_EXACT) return digits(UINT64_MAX);
+  }
+  return 1;
+}
+
 static int width_stop(const Batch* batch) {
   (void) batch;
   int w = 0;
@@ -123,6 +137,7 @@ const JobColumn job_columns[] = {
     {"fitness",     write_fitness,     width_fitness    },
     {"iterations",  write_iterations,  width_iterations },
     {"evaluations", write_evaluations, width_evaluations},
+    {"skipped",     write_skipped,     width_skipped    },
     {"stop",        write_stop,        width_stop       },
     {"position",    write_position,    width_position   },
     {NULL,          NULL,              NULL             },

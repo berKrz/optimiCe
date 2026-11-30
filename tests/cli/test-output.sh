@@ -120,7 +120,7 @@ run -f case.toml -o out.csv
   # Read from stdin, cksum prints just "<crc> <length>"
   echo "# config: case.toml (cksum $(cksum < case.toml))"
   echo "# jobs: 6"
-  echo "run,replicate,seed,fitness,iterations,evaluations,stop,position"
+  echo "run,replicate,seed,fitness,iterations,evaluations,skipped,stop,position"
   printf '%s\n' "pso-1,0,0x00000064" "pso-1,1,0x00000065" "pso-1,2,0x00000066" \
     "ga-1,0,0x00000064" "ga-1,1,0x00000065" "ga-1,2,0x00000066"
 } > "$tmp/expected"
@@ -149,7 +149,7 @@ iterations = 5
 algorithm = "pso"
 TOML
 run -f case.toml -o out.csv
-got=$(tail -n +6 out.csv | cut -d, -f5,7)
+got=$(tail -n +6 out.csv | cut -d, -f5,8)
 if [ "$status" -ne 0 ]; then
   { echo "exit status $status, expected 0"; cat "$err"; } | fail
 elif [ "$got" != "5,iterations" ]; then

@@ -158,8 +158,8 @@ void run_batch(const Batch* batch) {
   if (total == 1) {
     // Single job: per-iteration output, then the full footer (g_cfg still holds the job's config)
     run_job(batch, 0, &results[0]);
-    print_result(&results[0]);
     JobView job = job_view(batch, 0, &results[0]);
+    print_result(&job);
     output_row(&job);
   } else {
     int n_threads = thread_count(total);

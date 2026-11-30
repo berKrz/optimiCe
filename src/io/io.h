@@ -77,8 +77,8 @@ void output_close(void);
 #define FMT_EXACT_WIDTH 24
 void fmt_exact(char* buf, double x);
 
-// The result block of a single job; mentions an early stop when there was one
-void print_result(const RunResult* r);
+// The result block of a single job: every column, one per line under its title
+void print_result(const JobView* job);
 
 void print_batch_header(const Batch* batch, int n_threads);
 

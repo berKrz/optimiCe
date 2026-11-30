@@ -1,5 +1,4 @@
 #include <ctype.h>
-#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,7 +35,12 @@ void fmt_exact(char* buf, double x) {
   }
 }
 
-void print_result(const RunResult* r) {
+// A column's title: its name, capitalized
+static void print_title(const char* name) {
+  printf("%c%s", toupper((unsigned char) name[0]), name + 1);
+}
+
+void print_result(const JobView* job) {
   for (int i = 0; i < LINE_WIDTH; i++) printf("=");
   printf("\n");
 
@@ -46,35 +50,18 @@ void print_result(const RunResult* r) {
   for (int i = n; i < LINE_WIDTH; i++) printf("=");
   printf("\n\n");
 
-  printf("Best solution:\n");
-  printf("   pos: [ ");
-  for (int d = 0; d < g_cfg.n_dims; d++) printf("%7.3f ", r->pos[d]);
-  printf("]\n");
-  char fit[FMT_EXACT_LEN];
-  fmt_exact(fit, r->fitness);
-  printf("   fitness = %s\n\n", fit);
+  int width = 0;
+  for (int c = 0; job_columns[c].name; c++) {
+    int len = (int) strlen(job_columns[c].name);
+    if (len > width) width = len;
+  }
+  for (int c = 0; job_columns[c].name; c++) {
+    print_title(job_columns[c].name);
+    printf("%*s  ", width - (int) strlen(job_columns[c].name), "");
+    job_columns[c].write(stdout, job);
+    printf("\n");
+  }
 
-  StopReason why = r->stop.reason;
-  if (why == STOP_TARGET)
-    printf("Stopped early: target fitness %g reached\n\n", g_cfg.target_fitness);
-  else if (why == STOP_STAGNATION)
-    printf("Stopped early: no improvement for %d iterations\n\n", g_cfg.stagnation);
-  else if (why == STOP_ITERATIONS && g_cfg.budget == BUDGET_ITERATIONS)
-    printf("Stopped: iteration budget of %d reached\n\n", g_cfg.iterations);
-  else if (why == STOP_ITERATIONS)
-    printf("Stopped early: iteration cap of %d reached\n\n", g_cfg.iterations);
-  else if (why == STOP_EVALUATIONS && g_cfg.budget == BUDGET_EVALUATIONS)
-    printf("Stopped: evaluation budget of %d reached\n\n", g_cfg.evaluations);
-  else if (why == STOP_EVALUATIONS)
-    printf("Stopped early: evaluation cap of %d reached\n\n", g_cfg.evaluations);
-
-  printf("Iterations: %d\n", r->stop.iterations);
-  printf("Evaluations: %" PRIu64, r->evaluations);
-  if (r->skipped > 0)
-    printf(" (%" PRIu64 " skipped: the %s ran out mid-iteration)", r->skipped,
-           g_cfg.budget == BUDGET_EVALUATIONS ? "budget" : "evaluation cap");
-  printf("\n");
-  printf("Algorithm: %s    Seed: 0x%08x\n", g_cfg.algorithm->name, g_cfg.seed);
   for (int i = 0; i < LINE_WIDTH; i++) printf("=");
   printf("\n");
 }
@@ -113,7 +100,7 @@ static int print_header(const JobTable* t) {
   int len = 0;
   for (int c = 0; job_columns[c].name; c++) {
     const char* name = job_columns[c].name;
-    printf("%c%s", toupper((unsigned char) name[0]), name + 1);
+    print_title(name);
     len += (int) strlen(name) + pad((int) strlen(name), t->widths[c], !job_columns[c + 1].name);
   }
   printf("\n");

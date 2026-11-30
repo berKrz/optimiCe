@@ -64,6 +64,7 @@ Test(columns, values_are_clean) {
             .pos         = pos,
             .stop        = {.iterations = INT32_MAX, .reason = stop_reason_table[s].value},
             .evaluations = UINT64_MAX,
+            .skipped     = UINT64_MAX,
         };
         JobView job = {.label     = label,
                        .replicate = INT32_MAX,
