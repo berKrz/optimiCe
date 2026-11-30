@@ -112,7 +112,7 @@ A job's result depends only on its seed and its configuration:
 
 - **Random numbers.** Each thread has its own xoshiro256\*\* generator, seeded from the job's 32-bit seed through splitmix64. No job draws from another's stream, whatever the scheduling.
 - **No hidden order dependence.** Where a result could depend on an arbitrary order, it's fixed: ranking breaks fitness ties by index, so the order never depends on the sorting algorithm.
-- **Output.** Results are printed and written in job order, and what depends on the machine, the thread count, goes to stderr. Stdout and the results file, apart from its date, are the same on any machine.
+- **Output.** Results are printed and written in job order, and what depends on the machine, the thread count, goes to stderr. Stdout and the results file, apart from the date, are the same on any machine.
 
 Replicate `r` of every run uses the same seed, `seed + r`: the common random numbers design described in [Configuration](configuration.md#seeds-and-reproducibility).
 
@@ -133,7 +133,12 @@ Everything that can be checked is checked while loading, so failures during a ba
 
 ## Output
 
-`io/report.c` prints to the terminal; `io/output.c` writes the results file. The file's header records the commit the binary was built from, which the Makefile writes into `build/version.h` from `git describe`, and the config file's POSIX `cksum`, so a results file can be traced back to the code and configuration that produced it. Rows are written by the printer, in job order, and flushed one by one. Final values are printed in the shortest form that reads back exactly, so printed results identify the doubles the run produced. Stop reasons are named through `stop_reason_table` and `enum_name`, like every other enum, so the terminal and the file use the same names.
+Every output is built from two tables, so the terminal, the results file and the docs can't disagree:
+
+- `job_columns` (`io/columns.c`): one entry per value of a finished job, with a `write` function that prints it and returns its length, a `width` function giving the most characters it can take in a batch, and a description for the docs. The results file writes every column as a CSV row, the terminal as a table row for a batch or as a list for a single job. The values never need quoting in CSV, which `tests/unit/test-columns.c` enforces for every column and every name the values come from.
+- `batch_fields` (`io/info.c`): what's known about the batch before it runs, such as the commit the binary was built from, which the Makefile writes into `build/version.h` from `git describe`, and the config file's POSIX `cksum`, so results can be traced back to the code and configuration that produced them. The terminal prints them as a list, the results file as `#` lines. `main` gathers them once, into a `BatchInfo`, so both show the same date.
+
+A finished job reaches the writers as a `JobView`: its label, replicate, seed and result, built once by the printer. `io/report.c` prints to the terminal; `io/output.c` writes the results file, a row at a time, in job order, flushed one by one. The terminal table reads the terminal's size once, when it starts: rows wider than the terminal get a blank line after them, and the header is printed again at the end if it scrolled away. Values are printed in the shortest form that reads back exactly, so printed results identify the doubles the run produced. Stop reasons are named through `stop_reason_table` and `enum_name`, like every other enum, so every output uses the same names.
 
 ## Tests
 
@@ -202,7 +207,7 @@ Flags come in two groups:
 
 `-MMD` makes the compiler write, next to each object, a `.d` file listing every header the object included, and the Makefile includes those files. Changing a header rebuilds exactly the objects that use it. `-MP` adds an empty rule for each header, so deleting or renaming a header doesn't leave make asking for a file that no longer exists.
 
-On a first build there are no `.d` files yet, so make can't know that some objects need a generated header before they compile. A few rules say so explicitly: `output.o` needs `version.h`, `registry.o` needs `registry.h`, in both builds, and every test object needs `unittest.h`.
+On a first build there are no `.d` files yet, so make can't know that some objects need a generated header before they compile. A few rules say so explicitly: `info.o` needs `version.h`, `registry.o` needs `registry.h`, in both builds, and every test object needs `unittest.h`.
 
 ### Generated headers
 
@@ -229,6 +234,6 @@ The CI workflows use the dev shell too, so CI builds and tests with the same too
 
 ## Docs
 
-The docs' tables come from the source. `tools/gen-docs.c` is linked against every object but `main.o`, so it reuses the field tables, the fitness catalog and the registry. `make docs` runs it over every doc and replaces the content between `<!-- gen:... -->` and `<!-- /gen -->` markers; the text outside them is never touched. Before regenerating anything, it checks that every algorithm has a doc and every fitness function a section in [Fitness functions](fitness.md), so neither can be added undocumented.
+The docs' tables come from the source. `tools/gen-docs.c` is linked against every object but `main.o`, so it reuses the field tables, the fitness catalog, the registry and the output tables. `make docs` runs it over every doc and replaces the content between `<!-- gen:... -->` and `<!-- /gen -->` markers; the text outside them is never touched. Before regenerating anything, it checks that every algorithm has a doc and every fitness function a section in [Fitness functions](fitness.md), so neither can be added undocumented.
 
 A GitHub Actions workflow runs `make docs` on every pull request and every push to `main`, and fails if any doc changes: the committed docs always match the code.

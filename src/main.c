@@ -20,7 +20,9 @@ int main(int argc, char** argv) {
   } else {
     // Opened before the first job, so a bad path fails before any work; never on the dump path,
     // so --dump-config doesn't create or truncate a file
-    if (args.output) output_open(&batch, args.config_path, args.output_path);
+    BatchInfo info = batch_info(&batch, args.config_path);
+    if (args.output) output_open(&info, args.output_path);
+    print_batch_info(&info);
     run_batch(&batch);
     output_close();
   }

@@ -42,7 +42,7 @@ expect_file() {
     { echo "exit status $status, expected 0"; cat "$err"; } | fail
   elif [ ! -f "$1" ]; then
     echo "no file $1" | fail
-  elif [ "$(head -n 1 "$1" | cut -c1-11)" != "# optimice " ]; then
+  elif [ "$(head -n 1 "$1" | cut -c1-11)" != "# version: " ]; then
     { echo "$1 isn't a CSV from optimice:"; head -n 3 "$1"; } | fail
   else
     pass
@@ -117,23 +117,28 @@ algorithm = "ga"
 TOML
 run -f case.toml -o out.csv
 {
+  echo "# config: case.toml"
   # Read from stdin, cksum prints just "<crc> <length>"
-  echo "# config: case.toml (cksum $(cksum < case.toml))"
+  echo "# cksum: $(cksum < case.toml)"
+  echo "# runs: 2"
+  echo "# replicates: 3"
   echo "# jobs: 6"
-  echo "run,replicate,seed,fitness,iterations,evaluations,stop,position"
+  echo "# seed: 0x00000064"
+  echo "run,replicate,seed,fitness,iterations,evaluations,skipped,stop,position"
   printf '%s\n' "pso-1,0,0x00000064" "pso-1,1,0x00000065" "pso-1,2,0x00000066" \
     "ga-1,0,0x00000064" "ga-1,1,0x00000065" "ga-1,2,0x00000066"
 } > "$tmp/expected"
 # The version and date lines vary; each row is compared up to its seed
 {
-  sed -n '2p;4p;5p' out.csv
-  tail -n +6 out.csv | cut -d, -f1-3
+  grep '^#' out.csv | grep -v '^# version: \|^# date: '
+  grep -v '^#' out.csv | head -n 1
+  grep -v '^#' out.csv | tail -n +2 | cut -d, -f1-3
 } > "$tmp/got"
 if [ "$status" -ne 0 ]; then
   { echo "exit status $status, expected 0"; cat "$err"; } | fail
-elif [ "$(head -n 1 out.csv | cut -c1-11)" != "# optimice " ] ||
-  ! sed -n 3p out.csv | grep -Eq '^# date: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8} [+-][0-9]{4}$'; then
-  { echo "unexpected version or date line:"; head -n 3 out.csv; } | fail
+elif [ "$(grep -c '^# version: .' out.csv)" != 1 ] ||
+  [ "$(grep -Ec '^# date: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8} [+-][0-9]{4}$' out.csv)" != 1 ]; then
+  { echo "unexpected version or date line:"; grep '^#' out.csv; } | fail
 elif ! diff "$tmp/expected" "$tmp/got" > "$tmp/diff"; then
   fail < "$tmp/diff"
 else
@@ -149,7 +154,7 @@ iterations = 5
 algorithm = "pso"
 TOML
 run -f case.toml -o out.csv
-got=$(tail -n +6 out.csv | cut -d, -f5,7)
+got=$(grep -v '^#' out.csv | tail -n +2 | cut -d, -f5,8)
 if [ "$status" -ne 0 ]; then
   { echo "exit status $status, expected 0"; cat "$err"; } | fail
 elif [ "$got" != "5,iterations" ]; then

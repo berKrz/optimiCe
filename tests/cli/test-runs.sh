@@ -56,8 +56,8 @@ algorithm = "sma"
 algorithm = "pso"
 TOML
 run -f case.toml
-printf '%s\n' "sma-1 r0" "sma-1 r1" "pso-1 r0" "pso-1 r1" > "$tmp/expected"
-awk '$2 ~ /^r[0-9]+$/ { print $1, $2 }' "$out" > "$tmp/got"
+printf '%s\n' "sma-1 0" "sma-1 1" "pso-1 0" "pso-1 1" > "$tmp/expected"
+awk '$3 ~ /^0x/ { print $1, $2 }' "$out" > "$tmp/got"
 if [ "$status" -ne 0 ]; then
   { echo "exit status $status, expected 0"; cat "$err"; } | fail
 elif ! diff "$tmp/expected" "$tmp/got" > "$tmp/diff"; then
@@ -70,7 +70,7 @@ fi
 # with the whole budget, once stopped early
 progress_case() {
   run -f case.toml
-  done_count=$(sed -n 's/^Iterations: //p' "$out")
+  done_count=$(awk '$1 == "Iterations" { print $2 }' "$out")
   lines=$(grep -c '^Iteration ' "$out")
   last=$(grep '^Iteration ' "$out" | tail -n 1 | awk '{ print $2 }')
   if [ "$status" -ne 0 ]; then
@@ -105,9 +105,9 @@ progress_case 6
 
 # --- Stop reasons ---
 
-# Every job line ends with why its run stopped, and the CSV agrees; an evaluation-budget run makes
-# at least its budget's evaluations
-begin "job lines end with their stop reason"
+# Every job line says why its run stopped, and the CSV agrees; an evaluation-budget run makes at
+# least its budget's evaluations
+begin "job lines give their stop reason"
 config <<'TOML'
 [common]
 replicates = 2
@@ -122,8 +122,8 @@ iterations = 0
 TOML
 run -f case.toml -o out.csv
 printf '%s\n' iterations iterations evaluations evaluations > "$tmp/expected"
-awk '$2 ~ /^r[0-9]+$/ { print $NF }' "$out" > "$tmp/got"
-short=$(grep '^pso-1,' out.csv | awk -F, '$6 < 100 || $7 != "evaluations"')
+awk '$3 ~ /^0x/ { print $8 }' "$out" > "$tmp/got"
+short=$(grep '^pso-1,' out.csv | awk -F, '$6 < 100 || $8 != "evaluations"')
 if [ "$status" -ne 0 ]; then
   { echo "exit status $status, expected 0"; cat "$err"; } | fail
 elif ! diff "$tmp/expected" "$tmp/got" > "$tmp/diff"; then
@@ -134,40 +134,11 @@ else
   pass
 fi
 
-# The single-job footer says which cap stopped the run, and whether that was the budget
-footer_case() {
-  run -f case.toml
-  got=$(grep '^Stopped' "$out")
-  if [ "$status" -ne 0 ]; then
-    { echo "exit status $status, expected 0"; cat "$err"; } | fail
-  elif [ "$got" != "$1" ]; then
-    echo "expected '$1', got '$got'" | fail
-  else
-    pass
-  fi
-}
-
-begin "footer: iteration budget reached"
-one_run sma ''
-footer_case "Stopped: iteration budget of 5 reached"
-
-begin "footer: evaluation budget reached"
-one_run sma "$(printf 'budget = "evaluations"\nevaluations = 100\niterations = 0')"
-footer_case "Stopped: evaluation budget of 100 reached"
-
-begin "footer: iteration cap before an evaluation budget"
-one_run sma "$(printf 'budget = "evaluations"\nevaluations = 100000\niterations = 3')"
-footer_case "Stopped early: iteration cap of 3 reached"
-
-begin "footer: evaluation cap before an iteration budget"
-one_run sma "$(printf 'iterations = 1000\nevaluations = 100')"
-footer_case "Stopped early: evaluation cap of 100 reached"
-
-# The exact cutoff's skipped evaluations show on the footer's evaluations line, and only when
-# there are any: sma's 30 slimes evaluate 30 per iteration, setup included
+# The footer's evaluations and skipped evaluations: only the exact cutoff skips any, and only when
+# the cap runs out mid-iteration; sma's 30 slimes evaluate 30 per iteration, setup included
 skipped_case() {
   run -f case.toml
-  got=$(grep '^Evaluations' "$out")
+  got=$(awk '$1 == "Evaluations" { e = $2 } $1 == "Skipped" { s = $2 } END { print e, s }' "$out")
   if [ "$status" -ne 0 ]; then
     { echo "exit status $status, expected 0"; cat "$err"; } | fail
   elif [ "$got" != "$1" ]; then
@@ -177,21 +148,21 @@ skipped_case() {
   fi
 }
 
-begin "footer: evaluations skipped mid-iteration"
+begin "footer: evaluations skipped when the budget runs out mid-iteration"
 one_run sma "$(printf 'budget = "evaluations"\nevaluations = 100\niterations = 0\npop_size = 30')"
-skipped_case "Evaluations: 100 (20 skipped: the budget ran out mid-iteration)"
+skipped_case "100 20"
 
 begin "footer: evaluation cap skipping before an iteration budget"
 one_run sma "$(printf 'iterations = 1000\nevaluations = 100\npop_size = 30')"
-skipped_case "Evaluations: 100 (20 skipped: the evaluation cap ran out mid-iteration)"
+skipped_case "100 20"
 
-begin "footer: no skipped note when the budget divides evenly"
+begin "footer: nothing skipped when the budget divides evenly"
 one_run sma "$(printf 'budget = "evaluations"\nevaluations = 90\niterations = 0\npop_size = 30')"
-skipped_case "Evaluations: 90"
+skipped_case "90 0"
 
-begin "footer: no skipped note under the iteration cutoff"
+begin "footer: nothing skipped under the iteration cutoff"
 one_run sma "$(printf 'budget = "evaluations"\nevaluations = 100\niterations = 0\npop_size = 30\nevaluation_cutoff = "iteration"')"
-skipped_case "Evaluations: 120"
+skipped_case "120 0"
 
 # --- --dump-config ---
 
